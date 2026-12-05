@@ -11,5 +11,24 @@ service cloud.firestore {
         && request.resource.data.plate == carId;
       allow delete: if true;
     }
+    // 選択肢の設定（車種・色・表示文言・電話番号）
+    match /config/{docId} {
+      allow read, write: if true;
+    }
+    // 車両画像。photos=サムネイル（一覧用）、photoData=本画像。1枚1ドキュメント、ドキュメントIDは共通
+    match /photos/{pid} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.car is string
+        && request.resource.data.car.matches('^[0-9]{7}$')
+        && request.resource.data.thumb is string
+        && request.resource.data.thumb.size() < 100000;
+    }
+    match /photoData/{pid} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.car is string
+        && request.resource.data.car.matches('^[0-9]{7}$')
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 1000000;
+    }
   }
 }
