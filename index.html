@@ -90,7 +90,8 @@ h1{margin:0;font-size:22px;font-weight:900;letter-spacing:.02em}
 .kind{display:inline-block;font-size:11px;font-weight:900;line-height:1;padding:3px 7px;border-radius:5px;letter-spacing:.04em;white-space:nowrap;flex:none}
 .kind.cpo{background:#1b2a4a;color:#fff}
 .kind.ucar{background:#d9dde3;color:#1b1f27;border:1px solid #aab0ba}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .kind.cpo{background:#8fb0ff;color:#0b1326}:root:not([data-theme="light"]) .kind.ucar{background:#3a3f49;color:#eef0f4;border-color:#5a606c}}
+.kind.demo{background:#0f7a5a;color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .kind.cpo{background:#8fb0ff;color:#0b1326}:root:not([data-theme="light"]) .kind.ucar{background:#3a3f49;color:#eef0f4;border-color:#5a606c}:root:not([data-theme="light"]) .kind.demo{background:#5fd3a8;color:#06231a}}
 .kf{display:flex;gap:6px;margin-top:8px}
 .kf .chip{min-height:34px;padding:2px 12px;font-size:13px}
 
@@ -227,6 +228,25 @@ button.sec{width:100%;background:none;border:0;padding:6px 0;color:var(--ink-3);
 .sh-meta{margin-top:10px;font-size:14px;color:var(--ink-2)}
 .eqwrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .eqwrap .eq{font-size:12px}
+/* 車両画像：詳細ではサムネイル列、タップで拡大。編集では追加・削除 */
+.thumbs{display:flex;gap:6px;overflow-x:auto;margin-top:12px;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.thumbs button{flex:none;width:84px;height:63px;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface-2)}
+.thumbs img,.pgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs .ph{flex:none;width:84px;height:63px;border-radius:8px;background:var(--surface-2)}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.pgrid:empty{display:none}
+.pgrid .pi{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line)}
+.pgrid .pi button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:15px;line-height:24px;padding:0}
+.padd{display:inline-flex;align-items:center;cursor:pointer}
+.pcnt{font-size:11px;color:var(--ink-3);white-space:nowrap}
+.viewer{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer .vb{position:absolute;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%;line-height:44px;padding:0}
+.viewer .vx{top:max(12px,env(safe-area-inset-top));right:12px}
+.viewer .vp{left:10px;top:50%;margin-top:-22px}
+.viewer .vn{right:10px;top:50%;margin-top:-22px}
+.viewer .vc{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#ddd;font-size:13px}
+.viewer .vl{color:#ccc;font-size:14px;position:absolute}
 hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .sheet h3{margin:0 0 10px;font-size:15px}
 .fl{display:block;margin:12px 0 5px;font-size:12px;font-weight:700;color:var(--ink-2)}
@@ -392,12 +412,12 @@ function equipDisplay(list){
 
 /* ---------- Firebase（Firestore）: 車両1台 = 1ドキュメント。ドキュメントID = 車両No. ---------- */
 var inflight=0, db=null, col=null, unsub=null;
-function norm(id,d){return Object.assign({queue:[],notices:[],equip:[],deal:null,status:'stock',order:0,kind:'',km:null,soldBy:'',soldAt:'',soldAtMs:0},d,{id:id})}
+function norm(id,d){return Object.assign({photoN:0,queue:[],notices:[],equip:[],deal:null,status:'stock',order:0,kind:'',km:null,soldBy:'',soldAt:'',soldAtMs:0},d,{id:id})}
 var fbFail=function(msg){return {ok:false,msg:msg}};
 var fbOk=function(x){var o={ok:true};for(var k in (x||{}))o[k]=x[k];return o};
 var cleanStaff=function(s){return String(s||'').trim().slice(0,20)};
 var cleanDays=function(d){d=parseInt(d,10);return (d>=1&&d<=90)?d:0};
-var cleanKind=function(k){return (k==='CPO'||k==='UCAR')?k:''};
+var cleanKind=function(k){return (k==='CPO'||k==='UCAR'||k==='DEMO')?k:''};
 var todayStr=function(){return ymd(today())};
 var addDaysStr=function(s,n){return ymd(addDays(parseD(s),n))};
 var clone=function(o){return JSON.parse(JSON.stringify(o))};
@@ -484,7 +504,7 @@ function handle(action,p){
         order:Number(src.order)||0,status:src.status==='sold'?'sold':'stock',
         deal:(src.deal&&src.deal.staff&&src.deal.until)?{staff:cleanStaff(src.deal.staff),days:cleanDays(src.deal.days)||1,startedAt:String(src.deal.startedAt||''),until:String(src.deal.until)}:null,
         queue:(src.queue||[]).map(function(q){return {id:String(q.id||qid()),staff:cleanStaff(q.staff),days:cleanDays(q.days)||1}}).filter(function(q){return q.staff}).slice(0,20),
-        notices:Array.isArray(src.notices)?src.notices.slice(-20):[],
+        notices:Array.isArray(src.notices)?src.notices.slice(-20):[],photoN:Number(src.photoN)||0,
         soldBy:String(src.soldBy||'').slice(0,40),soldAt:String(src.soldAt||'').slice(0,10),soldAtMs:Number(src.soldAtMs)||0,
         createdAt:Number(src.createdAt)||Date.now()
       },rf);
@@ -711,8 +731,8 @@ function sorter(){
 
 /* ---------- html builders ---------- */
 function yearText(y){y=String(y||'').trim();return /^\d{4}$/.test(y)?y+'年':y}
-function kindName(k){return k==='CPO'?'CPO':(k==='UCAR'?'U-Car':'')}
-function kindHTML(c){var n=kindName(c.kind);return n?'<span class="kind '+(c.kind==='CPO'?'cpo':'ucar')+'">'+n+'</span>':''}
+function kindName(k){return k==='CPO'?'CPO':(k==='UCAR'?'U-Car':(k==='DEMO'?'試乗車':''))}
+function kindHTML(c){var n=kindName(c.kind);return n?'<span class="kind '+({CPO:'cpo',UCAR:'ucar',DEMO:'demo'}[c.kind])+'">'+n+'</span>':''}
 function subLine(c){return [c.grade,yearText(c.year)].filter(Boolean).map(esc).join(' · ')}
 function priceHTML(c){
   var p=c.price;
@@ -744,7 +764,7 @@ function cardHTML(c){
   var eq='<div class="eqline">'+equipDisplay(c.equip).map(function(e){return '<span class="eq">'+esc(e)+'</span>'}).join('')+'</div>';
   var sub=subLine(c);
   return '<div class="card'+(d&&!sold?' deal':'')+(sold?' sold':'')+(sold&&isRecentSold(c)?' new':'')+'" data-id="'+esc(c.id)+'" role="button" tabindex="0" aria-label="'+esc(c.model)+'">'+bar+
-    '<div class="main"><div class="info"><div class="l2">'+kindHTML(c)+(c.plate?'<span class="plate">No.'+esc(c.plate)+'</span>':'')+cmHTML(c)+(c.sample?'<span class="tag-sample">サンプル</span>':'')+'</div>'+'<div class="l1">'+(yearText(c.year)?'<span class="sub">'+esc(yearText(c.year))+'</span>':'')+'<span class="model">'+esc(c.model)+'</span>'+(c.grade?'<span class="sub">'+esc(c.grade)+'</span>':'')+'</div>'+
+    '<div class="main"><div class="info"><div class="l2">'+kindHTML(c)+(c.plate?'<span class="plate">No.'+esc(c.plate)+'</span>':'')+cmHTML(c)+(c.photoN>0?'<span class="pcnt">📷'+c.photoN+'</span>':'')+(c.sample?'<span class="tag-sample">サンプル</span>':'')+'</div>'+'<div class="l1">'+(yearText(c.year)?'<span class="sub">'+esc(yearText(c.year))+'</span>':'')+'<span class="model">'+esc(c.model)+'</span>'+(c.grade?'<span class="sub">'+esc(c.grade)+'</span>':'')+'</div>'+
     eq+'</div>'+
     '<div class="price">'+priceHTML(c)+'</div></div>'+qbar+'</div>';
 }
@@ -775,7 +795,7 @@ function renderHead(){
   if(wk)wk.innerHTML=(lines.length?'<div class="wtx">'+lines.map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'</div>':'')+
     (tel?'<a class="telbtn" href="tel:'+esc(tel)+'" aria-label="在庫移動依頼に電話する">📞 在庫移動依頼</a>':'');
   var kfEl=$('#kf');
-  if(kfEl)kfEl.innerHTML=[['','すべて'],['CPO','CPO'],['UCAR','U-Car']].map(function(p){var n=p[0]?state.cars.filter(function(c){return c.status!=='sold'&&c.kind===p[0]}).length:stock;return '<button type="button" class="chip'+(state.kf===p[0]?' on':'')+'" data-kf="'+p[0]+'">'+p[1]+' '+n+'</button>'}).join('')+'<select id="sortSel" class="sortsel" aria-label="並び順">'+SORTS.map(function(o){return '<option value="'+o[0]+'"'+(state.sort===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>';
+  if(kfEl)kfEl.innerHTML=[['','すべて'],['CPO','CPO'],['UCAR','U-Car'],['DEMO','試乗車']].map(function(p){var n=p[0]?state.cars.filter(function(c){return c.status!=='sold'&&c.kind===p[0]}).length:stock;return '<button type="button" class="chip'+(state.kf===p[0]?' on':'')+'" data-kf="'+p[0]+'">'+p[1]+' '+n+'</button>'}).join('')+'<select id="sortSel" class="sortsel" aria-label="並び順">'+SORTS.map(function(o){return '<option value="'+o[0]+'"'+(state.sort===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>';
   var s=$('#sync');
   s.className='sync'+(state.readOnly?' ro':(state.shared?' live':''));
   s.querySelector('span').textContent=!state.ready?'接続中':(state.readOnly?'閲覧のみ':(state.shared?'共有中':'再接続中'));
@@ -832,6 +852,7 @@ function refreshSheet(force){
   sheetState.sig=sig;
   $('#sheet').innerHTML=viewHTML(c);
   updateNegUI();
+  if(c.photoN>0)ensurePhotos(c.id,c.photoN);
 }
 function staffChipsHTML(){
   return staffList().map(function(n){return '<button type="button" class="chip'+(neg.staff===n?' on':'')+'" data-act="pickStaff" data-v="'+esc(n)+'">'+esc(n)+'</button>'}).join('');
@@ -856,6 +877,7 @@ function viewHTML(c){
   if(c.color)h+='<div class="sh-meta">ボディカラー　'+colorHTML(c)+'</div>';
   if(kmText(c))h+='<div class="sh-meta">走行距離　<b>'+kmText(c)+'</b></div>';
   if((c.equip||[]).length)h+='<div class="eqwrap">'+equipDisplay(c.equip).map(function(e){return '<span class="eq">'+esc(e)+'</span>'}).join('')+'</div>';
+  if(c.photoN>0)h+='<div class="thumbs" id="thumbs">'+thumbsInner(c)+'</div>';
   h+='<hr>';
   var ns=liveNotices(c).slice().reverse();
   if(ns.length)h+='<div class="notices">'+ns.map(function(n){return noticeHTML(c,n,false)}).join('')+'</div>';
@@ -892,6 +914,104 @@ function updateNegUI(){
   go.disabled=!(neg.staff.trim()&&ok);
 }
 
+/* ---- 車両画像（Firestore: photos=サムネイル / photoData=本画像。1枚1ドキュメント） ---- */
+var MAX_PHOTOS=8,photoCache={},photoLoading={};
+function loadImg(file){
+  return new Promise(function(res,rej){
+    var u=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){URL.revokeObjectURL(u);res(im)};
+    im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('img'))};
+    im.src=u;
+  });
+}
+/* 長辺maxpxに縮小してJPEG化。上限バイトを超えたら画質・サイズを下げる */
+function shrink(im,max,limit){
+  var w=im.naturalWidth,h=im.naturalHeight,sc=Math.min(1,max/Math.max(w,h)),q=0.82,out='';
+  for(var k=0;k<8;k++){
+    var cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(w*sc));cv.height=Math.max(1,Math.round(h*sc));
+    var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0,cv.width,cv.height);
+    out=cv.toDataURL('image/jpeg',q);
+    if(out.length<=limit)break;
+    if(q>0.55)q-=0.1;else sc*=0.8;
+  }
+  return out;
+}
+function fetchPhotoList(carId){
+  return db.collection('photos').where('car','==',String(carId)).get().then(function(snap){
+    return snap.docs.map(function(d){var x=d.data();return {pid:d.id,thumb:String(x.thumb||''),order:Number(x.order)||0}}).sort(function(a,b){return a.order-b.order});
+  });
+}
+function thumbsInner(c){
+  var pc=photoCache[c.id];
+  if(pc&&pc.n===c.photoN)return pc.list.map(function(p,i){return '<button type="button" data-photo="'+i+'" aria-label="画像'+(i+1)+'を拡大"><img src="'+p.thumb+'" alt=""></button>'}).join('');
+  var h='';for(var i=0;i<Math.min(c.photoN,MAX_PHOTOS);i++)h+='<span class="ph"></span>';return h;
+}
+function ensurePhotos(carId,n){
+  var pc=photoCache[carId];
+  if((pc&&pc.n===n)||photoLoading[carId])return;
+  photoLoading[carId]=1;
+  fetchPhotoList(carId).then(function(l){
+    photoCache[carId]={n:n,list:l};
+    var c=findCar(carId),el=$('#thumbs');
+    if(c&&el&&sheetState&&sheetState.mode==='view'&&sheetState.id===carId)el.innerHTML=thumbsInner(c);
+  }).catch(function(){}).then(function(){delete photoLoading[carId]});
+}
+async function savePhotos(oldId,newId,f){
+  var P=db.collection('photos'),D=db.collection('photoData');
+  for(var i=0;i<f.photoDel.length;i++){await P.doc(f.photoDel[i]).delete();await D.doc(f.photoDel[i]).delete()}
+  for(var j=0;j<f.photos.length;j++){
+    var p=f.photos[j];
+    if(!p.pid){
+      var pid=P.doc().id;
+      await D.doc(pid).set({car:newId,data:p.data});
+      await P.doc(pid).set({car:newId,thumb:p.thumb,order:j,at:Date.now()});
+      p.pid=pid;delete p.data;
+    }else{
+      await P.doc(p.pid).update({car:newId,order:j});
+      if(oldId&&oldId!==newId)await D.doc(p.pid).update({car:newId});
+    }
+  }
+  f.photoDel=[];
+  delete photoCache[newId];if(oldId)delete photoCache[oldId];
+  await col.doc(newId).update({photoN:f.photos.length});
+}
+function deletePhotosOf(carId){
+  return fetchPhotoList(carId).then(function(l){
+    return Promise.all(l.map(function(p){return Promise.all([db.collection('photos').doc(p.pid).delete(),db.collection('photoData').doc(p.pid).delete()])}));
+  });
+}
+/* 拡大表示 */
+var viewer=null;
+function openViewer(carId,idx){
+  var pc=photoCache[carId];if(!pc||!pc.list.length)return;
+  viewer={car:carId,i:idx,list:pc.list,cache:{}};
+  var el=document.createElement('div');el.className='viewer';el.id='viewer';document.body.appendChild(el);
+  drawViewer();
+}
+function closeViewer(){var el=$('#viewer');if(el)el.remove();viewer=null}
+function drawViewer(){
+  var el=$('#viewer');if(!el||!viewer)return;
+  var v=viewer,p=v.list[v.i],n=v.list.length,src=v.cache[p.pid];
+  el.innerHTML=(src?'<img src="'+src+'" alt="">':'<img src="'+p.thumb+'" alt="" style="filter:blur(2px)"><span class="vl">読み込み中…</span>')+
+    '<button type="button" class="vb vx" data-v="x" aria-label="閉じる">×</button>'+
+    (n>1?'<button type="button" class="vb vp" data-v="p" aria-label="前へ">‹</button><button type="button" class="vb vn" data-v="n" aria-label="次へ">›</button>':'')+
+    '<div class="vc">'+(v.i+1)+' / '+n+'</div>';
+  if(!src){
+    var pid=p.pid;
+    db.collection('photoData').doc(pid).get().then(function(s){
+      if(!viewer||viewer!==v)return;
+      v.cache[pid]=s.exists?String(s.data().data||''):p.thumb;
+      if(v.list[v.i].pid===pid)drawViewer();
+    }).catch(function(){if(viewer===v){v.cache[pid]=p.thumb;drawViewer()}});
+  }
+}
+document.addEventListener('click',function(e){
+  if(!viewer)return;
+  var b=e.target.closest('#viewer [data-v]');
+  if(b){var d=b.dataset.v,n=viewer.list.length;if(d==='x')closeViewer();else{viewer.i=(viewer.i+(d==='n'?1:n-1))%n;drawViewer()}return}
+  if(e.target.id==='viewer'||(e.target.tagName==='IMG'&&e.target.closest('#viewer')))closeViewer();
+});
+
 /* ---- edit form ---- */
 function openForm(id){
   var c=id?findCar(id):null;
@@ -900,10 +1020,16 @@ function openForm(id){
   form.so=!!(form.model&&!form.se);
   form.mo=false;
   form.go=!!(form.grade&&gradeList(form.model).indexOf(form.grade)<0);
+  form.photos=[];form.photoDel=[];form.photoReady=!c||!(c.photoN>0);
   sheetState={mode:'form',id:id||null};
   $('#sheet').innerHTML=formHTML();
-  renderPickers();renderSwatches();renderTags();
+  renderPickers();renderSwatches();renderTags();renderPhotos();
   showSheet();
+  if(!form.photoReady){
+    var fm=form;
+    fetchPhotoList(c.id).then(function(l){if(form!==fm)return;fm.photos=l.map(function(x){return {pid:x.pid,thumb:x.thumb}});fm.photoReady=true;renderPhotos()})
+      .catch(function(){if(form!==fm)return;fm.photoReady=true;fm.photoErr=true;renderPhotos()});
+  }
 }
 function seriesList(){return (state.master.series||[]).map(function(s){return s.name})}
 function modelsOf(se){var s=(state.master.series||[]).filter(function(x){return x.name===se})[0];return s?s.models.map(function(m){return m.name}):[]}
@@ -930,7 +1056,7 @@ function renderPickers(){
 function formHTML(){
   var f=form;
   return '<div class="sh-top"><h2 class="fh">'+(sheetState.id?'車両を編集':'車両を追加')+'</h2><span class="sp"></span><button class="btn btn-ghost sm" type="button" data-act="cancelForm">キャンセル</button></div>'+
-  '<label class="fl" style="margin-top:0">区分</label><div class="chips" id="kindPick">'+[['CPO','CPO'],['UCAR','U-Car']].map(function(p){return '<button type="button" class="chip'+(f.kind===p[0]?' on':'')+'" data-act="pickKind" data-v="'+p[0]+'">'+p[1]+'</button>'}).join('')+'</div>'+
+  '<label class="fl" style="margin-top:0">区分</label><div class="chips" id="kindPick">'+[['CPO','CPO'],['UCAR','U-Car'],['DEMO','試乗車']].map(function(p){return '<button type="button" class="chip'+(f.kind===p[0]?' on':'')+'" data-act="pickKind" data-v="'+p[0]+'">'+p[1]+'</button>'}).join('')+'</div>'+
   '<label class="fl" for="f-plate">車両No.（社内管理番号・7桁）</label><input id="f-plate" data-f="plate" type="text" inputmode="numeric" maxlength="7" placeholder="1234567" autocomplete="off" value="'+esc(f.plate)+'">'+
   '<label class="fl" for="f-seriessel">車種　<span style="font-weight:400">→　モデル</span></label><div class="row2"><div id="swrap"></div><div id="mwrap"></div></div>'+
   '<div class="row2"><div><label class="fl sm" for="f-year">年式</label><input id="f-year" data-f="year" class="small" type="text" placeholder="2021 / R3" autocomplete="off" value="'+esc(f.year)+'"></div>'+
@@ -940,7 +1066,31 @@ function formHTML(){
   '<label class="fl" for="f-color">ボディカラー</label><div class="swatches" id="swatches"></div><input id="f-color" data-f="color" type="text" placeholder="一覧にない色はここに入力（GF・MMの略称OK）" autocomplete="off" style="margin-top:8px" value="'+esc(f.color)+'">'+
   '<label class="fl" for="f-eq">装備品</label><div class="chips" id="eqSuggest"></div><div class="tags" id="tags" style="margin-top:8px"></div>'+
   '<div class="addrow"><input id="f-eq" type="text" placeholder="その他の装備を入力して追加" autocomplete="off"><button class="btn" type="button" data-act="addTag">追加</button></div>'+
+  '<label class="fl">画像（最大'+MAX_PHOTOS+'枚）</label><div class="pgrid" id="pgrid"></div><div id="pnote" class="note"></div>'+
+  '<label class="btn sm padd" id="paddBtn">＋ 画像を追加<input type="file" id="f-photo" accept="image/*" multiple hidden></label>'+
   '<div class="actions"><button class="btn btn-primary block" type="button" data-act="saveForm">保存</button></div>';
+}
+function renderPhotos(){
+  var g=$('#pgrid'),n=$('#pnote'),ab=$('#paddBtn');if(!g)return;
+  g.innerHTML=form.photos.map(function(p,i){return '<div class="pi"><img src="'+p.thumb+'" alt=""><button type="button" data-act="rmPhoto" data-v="'+i+'" aria-label="画像を外す">×</button></div>'}).join('');
+  n.textContent=form.photoBusy?'画像を読み込み中…':(!form.photoReady?'画像を読み込み中…':(form.photoErr?'画像を読み込めませんでした':''));
+  if(ab)ab.style.display=(form.photoReady&&!form.photoErr&&form.photos.length<MAX_PHOTOS)?'':'none';
+}
+async function addPhotoFiles(files){
+  var fm=form;if(!fm)return;
+  files=[].slice.call(files||[]).filter(function(f){return /^image\//.test(f.type)||/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)});
+  var room=MAX_PHOTOS-fm.photos.length;
+  if(files.length>room)toast('画像は1台'+MAX_PHOTOS+'枚までです');
+  files=files.slice(0,Math.max(0,room));if(!files.length)return;
+  fm.photoBusy=true;renderPhotos();
+  for(var i=0;i<files.length;i++){
+    try{
+      var img=await loadImg(files[i]);
+      fm.photos.push({data:shrink(img,1600,700000),thumb:shrink(img,320,40000)});
+    }catch(e){toast('読み込めない画像がありました')}
+    if(form===fm)renderPhotos();
+  }
+  fm.photoBusy=false;if(form===fm)renderPhotos();
 }
 function renderSwatches(){
   $('#swatches').innerHTML=COLOR_PRESETS.map(function(p){return '<button type="button" class="colchip'+(form.color===p[0]?' on':'')+'" data-act="pickColor" data-v="'+p[0]+'"><i class="sw" style="background:'+p[1]+'"></i>'+p[0]+'</button>'}).join('');
@@ -962,6 +1112,7 @@ async function saveForm(){
   var price=f.price===''?null:parseFloat(f.price);
   var fields={plate:f.plate.trim(),model:f.model.trim(),year:f.year.trim(),grade:f.grade.trim(),price:(price==null||isNaN(price))?null:price,color:shortColor(f.color.trim()),equip:f.equip.slice(),kind:f.kind||'',km:(String(f.km).trim()===''?null:parseInt(f.km,10))};
   var editId=sheetState.id;
+  if(f.photoBusy){toast('画像の読み込み中です。少し待ってから保存してください');return}
   acting=true;
   var btn=document.querySelector('[data-act="saveForm"]');
   if(btn){btn.disabled=true;btn.textContent='保存中…'}
@@ -972,8 +1123,16 @@ async function saveForm(){
     if(r.msg)toast(r.msg);
     return;
   }
-  if(editId){openSheet(r.id||editId);toast('保存しました')}
-  else{flashId=r.id;closeSheet();render();toast('追加しました')}
+  var finalId=r.id||editId,pmsg='';
+  if(f.photoReady&&!f.photoErr&&(f.photoDel.length||f.photos.some(function(p){return !p.pid})||(editId&&editId!==finalId))){
+    if(btn)btn.textContent='画像を保存中…';
+    acting=true;
+    try{await savePhotos(editId,finalId,f)}catch(e){pmsg=(e&&e.code==='permission-denied')?'画像を保存できませんでした（Firestoreのルールに photos の許可を追加してください）':'画像の保存に失敗しました。もう一度お試しください'}
+    acting=false;
+  }
+  for(var w=0;w<20&&!findCar(finalId);w++)await sleep(100);
+  if(editId){if(findCar(finalId))openSheet(finalId);else closeSheet();toast(pmsg||'保存しました')}
+  else{flashId=r.id;closeSheet();render();toast(pmsg||'追加しました')}
 }
 
 /* ---- deal actions（すべてサーバーで順番に処理。同時なら先に届いた人が優先） ---- */
@@ -1042,7 +1201,10 @@ function rmQueue(qid){
 }
 function deleteCurrent(){
   var c=cur();if(!c)return;
-  run('delete',{id:c.id},function(r){closeSheet();toast('「'+r.prev.model+'」を削除しました',function(){undo(r.prev)})});
+  run('delete',{id:c.id},function(r){
+    closeSheet();toast('「'+r.prev.model+'」を削除しました',function(){undo(r.prev)});
+    if(r.prev.photoN>0)setTimeout(function(){if(!findCar(r.prev.id))deletePhotosOf(r.prev.id).catch(function(){})},15000);
+  });
 }
 
 /* ---------- settings (master data) ---------- */
@@ -1231,6 +1393,8 @@ var sheet=$('#sheet');
 sheet.addEventListener('click',function(e){
   var nb=e.target.closest('[data-nack]');
   if(nb){ackNotice(nb.dataset.ncar,nb.dataset.nack);return}
+  var pb=e.target.closest('[data-photo]');
+  if(pb&&sheetState){openViewer(sheetState.id,Number(pb.dataset.photo));return}
   var b=e.target.closest('[data-act]');if(!b)return;
   var a=b.dataset.act,v=b.dataset.v;
   if(a==='close')closeSheet();
@@ -1254,9 +1418,11 @@ sheet.addEventListener('click',function(e){
   else if(a==='rmTag'){var ri=form.equip.indexOf(v);if(ri>=0)form.equip.splice(ri,1);renderTags()}
   else if(a==='pickKind'){form.kind=(form.kind===v?'':v);var kp=$('#kindPick');if(kp)kp.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x.dataset.v===form.kind)})}
   else if(a==='saveForm')saveForm();
+  else if(a==='rmPhoto'){var rp=form.photos.splice(Number(v),1)[0];if(rp&&rp.pid)form.photoDel.push(rp.pid);renderPhotos()}
   else if(a.indexOf('ms')===0)msAct(a,b);
 });
 sheet.addEventListener('change',function(e){
+  if(e.target.id==='f-photo'){addPhotoFiles(e.target.files);e.target.value='';return}
   var t=e.target,k=t.dataset.sel;if(!k)return;
   var v=t.value;
   if(k==='series'){
@@ -1299,7 +1465,7 @@ sheet.addEventListener('keydown',function(e){
   else if(e.target.id==='nStaff'){e.preventDefault();var g=$('#nGo');if(g&&!g.disabled)g.click()}
 });
 $('#backdrop').addEventListener('click',function(e){if(e.target===this)closeSheet()});
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&sheetState)closeSheet()});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;if(viewer){closeViewer();return}if(sheetState)closeSheet()});
 
 /* ---------- events: page ---------- */
 $('#fab').addEventListener('click',function(){if(guard())openForm(null)});
