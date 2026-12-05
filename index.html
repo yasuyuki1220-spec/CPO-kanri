@@ -266,7 +266,11 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .card.sold.new{opacity:1;outline:2px solid #f2c200;outline-offset:-2px}
 .wknote{margin:2px 0 10px;font-size:14px;font-weight:800;color:var(--ink)}
 .wknote:empty{display:none}
-.wknote span{text-decoration:underline;text-decoration-color:#e53935;text-decoration-thickness:3px;text-underline-offset:5px}
+.wknote{display:flex;align-items:center;gap:10px}
+.wknote .wtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;line-height:1.35}
+.wknote .wtx span{align-self:flex-start;text-decoration:underline;text-decoration-color:#e53935;text-decoration-thickness:3px;text-underline-offset:5px}
+.telbtn{flex:none;margin-left:auto;display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:99px;border:1px solid var(--accent);color:var(--accent);background:var(--surface);font-size:11.5px;font-weight:700;text-decoration:none;white-space:nowrap;line-height:1.4}
+.telbtn:active{background:var(--accent);color:var(--accent-fg)}
 .warnbox{padding:12px 14px;border-radius:12px;background:#fff3cd;border:2px solid #e0a800;color:#5c4400;margin-bottom:12px}
 .warnbox b{display:block;font-size:15px;margin-bottom:4px}
 .warnbox .who{font-size:17px;font-weight:900;margin:2px 0 10px}
@@ -354,7 +358,8 @@ var DEFAULT_MASTER={
   grades:['ベース','version L','F SPORT','F SPORT Performance','I package'],
   colors:[['ソニッククォーツ','#e8e5de'],['ホワイトノーヴァGF','#f2f1ed'],['ブラックマイカ','#1b1d20'],['グラファイトブラックGF','#25282c'],['ソニッククロム','#8f949a'],['ソニックチタニウム','#cdb98a'],['ソニックイリジウム','#d8dce0'],['シルバーメタリック','#c3c8ce'],['アストログレーメタリック','#6b7078'],['ソニックカッパー','#8c5a3d'],['ディープアズールMM','#1e3f73'],['レッドスピネル','#8e1c26'],['パッショネイトイエロー','#e9c21c']].map(function(p){return {name:p[0],hex:p[1]}}),
   equip:['ムーンルーフ','フロントスポイラー','サイドスポイラー','リヤスポイラー'],
-  note:'※展示店舗の商談優先'
+  note:'※展示店舗の商談優先',
+  tel:''
 };
 function seriesFromModels(models){
   var out=[],idx={};
@@ -576,6 +581,7 @@ function applyMaster(data){
   if(data){
     ['grades','colors','equip'].forEach(function(k){if(Array.isArray(data[k]))m[k]=data[k]});
     if(typeof data.note==='string')m.note=data.note;
+    if(typeof data.tel==='string')m.tel=data.tel;
     if(Array.isArray(data.series))m.series=data.series;
     else if(Array.isArray(data.models))m.series=seriesFromModels(data.models);
   }
@@ -764,7 +770,10 @@ function renderHead(){
   var wait=state.cars.reduce(function(s,c){return s+(c.status!=='sold'?(c.queue||[]).length:0)},0);
   $('#stats').innerHTML='<div class="stat"><b>'+stock+'</b><span>在庫 台</span></div><div class="stat deal"><b>'+dealN+'</b><span>商談中 台</span></div><div class="stat wait"><b>'+wait+'</b><span>順番待ち 名</span></div>';
   var wd=today().getDay(),wk=$('#wknote'),nt=(state.master&&state.master.note||'').trim();
-  if(wk)wk.innerHTML=((wd===0||wd===6)&&nt)?'<span>'+esc(nt)+'</span>':'';
+  var lines=((wd===0||wd===6)?nt.split('\n'):[]).map(function(x){return x.trim()}).filter(Boolean);
+  var tel=(state.master&&state.master.tel||'').replace(/[^\d+]/g,'');
+  if(wk)wk.innerHTML=(lines.length?'<div class="wtx">'+lines.map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'</div>':'')+
+    (tel?'<a class="telbtn" href="tel:'+esc(tel)+'" aria-label="在庫移動依頼に電話する">📞 在庫移動依頼</a>':'');
   var kfEl=$('#kf');
   if(kfEl)kfEl.innerHTML=[['','すべて'],['CPO','CPO'],['UCAR','U-Car']].map(function(p){var n=p[0]?state.cars.filter(function(c){return c.status!=='sold'&&c.kind===p[0]}).length:stock;return '<button type="button" class="chip'+(state.kf===p[0]?' on':'')+'" data-kf="'+p[0]+'">'+p[1]+' '+n+'</button>'}).join('')+'<select id="sortSel" class="sortsel" aria-label="並び順">'+SORTS.map(function(o){return '<option value="'+o[0]+'"'+(state.sort===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>';
   var s=$('#sync');
@@ -1040,6 +1049,7 @@ function deleteCurrent(){
 var ms=null,msTabV='model',msOS=-1,msOM=-1;
 function openSettings(){
   ms=clone(state.master);msTabV='model';msOS=-1;msOM=-1;
+  if(String(ms.note||'').indexOf('\n')<0&&String(ms.note||'').length>15)ms.note=ms.note.slice(0,15)+'\n'+ms.note.slice(15,30);
   sheetState={mode:'settings',id:null};
   drawSettings();showSheet();
 }
@@ -1091,8 +1101,12 @@ function settingsHTML(){
     });
     h+='</div><button type="button" class="btn sm" data-act="msAdd" data-l="colors">＋ 色を追加</button>';
   }else if(msTabV==='note'){
-    h+='<div class="msh">土日の注意書き</div><div class="note">土曜・日曜だけ、在庫台数の下に赤い下線つきで表示されます。空欄にすると表示されません。</div>'+
-      '<input type="text" id="msNote" data-mn="note" maxlength="60" style="margin-top:8px" value="'+esc(ms.note||'')+'" placeholder="例：※展示店舗の商談優先" autocomplete="off">';
+    var nl=String(ms.note||'').split('\n');
+    h+='<div class="msh">土日の注意書き（15文字×2段）</div><div class="note">土曜・日曜だけ、在庫台数の下に赤い下線つきで表示されます。空欄の段は表示されません。</div>'+
+      '<input type="text" data-mn="note1" maxlength="15" style="margin-top:8px" value="'+esc(nl[0]||'')+'" placeholder="1段目 例：※展示店舗の商談優先" autocomplete="off">'+
+      '<input type="text" data-mn="note2" maxlength="15" style="margin-top:6px" value="'+esc(nl.slice(1).join('')||'')+'" placeholder="2段目（任意）" autocomplete="off">'+
+      '<div class="msh" style="margin-top:16px">在庫移動依頼の電話番号</div><div class="note">入力すると、注意書きの右に「📞 在庫移動依頼」ボタンが出ます。空欄で非表示。</div>'+
+      '<input type="text" data-mn="tel" maxlength="20" inputmode="tel" style="margin-top:8px" value="'+esc(ms.tel||'')+'" placeholder="例：03-1234-5678" autocomplete="off">';
   }else{
     h+='<div class="msh">装備品（車両追加画面にボタンで出ます）</div>'+listOpen('equip');
     ms.equip.forEach(function(e,i){h+='<div class="mit" data-i="'+i+'">'+mrow('equip',i,null,null,textIn('equip',i,e,null,null,'','装備名'))+'</div>'});
@@ -1135,7 +1149,7 @@ function msAct(a,b){
 function uniq(a){var s={};return a.filter(function(x){if(!x||s[x])return false;s[x]=1;return true})}
 async function msSave(){
   var trim=function(g){return String(g).trim()};
-  var out={series:[],models:[],grades:uniq(ms.grades.map(trim)),colors:[],equip:uniq(ms.equip.map(trim)),note:trim(ms.note||'').slice(0,60)};
+  var out={series:[],models:[],grades:uniq(ms.grades.map(trim)),colors:[],equip:uniq(ms.equip.map(trim)),note:String(ms.note||'').split('\n').slice(0,2).map(function(x){return trim(x).slice(0,15)}).join('\n').replace(/\n$/,''),tel:trim(ms.tel||'').replace(/[^\d+\-() ]/g,'').slice(0,20)};
   var sm={};
   ms.series.forEach(function(se){
     var sn=trim(se.name);if(!sn)return;
@@ -1264,7 +1278,12 @@ sheet.addEventListener('change',function(e){
 });
 sheet.addEventListener('input',function(e){
   var t=e.target;
-  if(t.dataset.mn){ms.note=t.value;return}
+  if(t.dataset.mn){
+    if(t.dataset.mn==='tel'){ms.tel=t.value;return}
+    var nl=String(ms.note||'').split('\n');
+    if(t.dataset.mn==='note1')nl[0]=t.value;else nl=[nl[0]||'',t.value];
+    ms.note=nl.slice(0,2).join('\n');return;
+  }
   if(t.dataset.ml){
     var arr=msArr(t.dataset.ml,t.dataset.s,t.dataset.m),ix=+t.dataset.i;
     if(t.dataset.ml==='series'||t.dataset.ml==='models'||t.dataset.ml==='colors')arr[ix][t.dataset.k||'name']=t.value;else arr[ix]=t.value;
